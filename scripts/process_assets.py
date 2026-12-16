@@ -1,7 +1,10 @@
 import os
 import shutil
 import math
+from pathlib import Path
 from PIL import Image, ImageDraw, ImageChops
+
+os.chdir(Path(__file__).resolve().parents[1])
 
 # Create target directories
 os.makedirs("public/textures", exist_ok=True)

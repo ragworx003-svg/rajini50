@@ -1,6 +1,8 @@
+from pathlib import Path
 from PIL import Image
 
-img = Image.open('/home/mithil/Downloads/book/raw_assets/cover_wrap_render-1.png')
+raw = Path(__file__).resolve().parents[1] / "raw_assets"
+img = Image.open(raw / "cover_wrap_render-1.png")
 w, h = img.size
 scale = 300.0 / 72.0
 
@@ -26,8 +28,8 @@ back_img = img.crop((back_x1, y1, back_x2, y2))
 spine_img = img.crop((spine_x1, y1, spine_x2, y2))
 front_img = img.crop((front_x1, y1, front_x2, y2))
 
-back_img.save('/home/mithil/Downloads/book/raw_assets/extracted_back.png')
-spine_img.save('/home/mithil/Downloads/book/raw_assets/extracted_spine.png')
-front_img.save('/home/mithil/Downloads/book/raw_assets/extracted_front.png')
+back_img.save(raw / "extracted_back.png")
+spine_img.save(raw / "extracted_spine.png")
+front_img.save(raw / "extracted_front.png")
 
 print("Saved extracted images successfully!")

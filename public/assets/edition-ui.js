@@ -60,13 +60,14 @@ export function createEditionUI(React, store, useBook) {
     return h('div',{className:'edition-preview-heading'},h('p',{className:'eyebrow text-star'},'Inside the books'),h('h2',{id:'inside-title',className:'display'},'Explore in your language.'),h(Selector));
   }
   function Purchase() {
-    const [orderOpen,setOrderOpen]=React.useState(false);
+    const onBuyPage=location.pathname==='/buy'||location.pathname.endsWith('/buy.html');
+    const [checkout,setCheckout]=React.useState(onBuyPage&&location.hash==='#tamil');
     const [currentPrice,setCurrentPrice]=React.useState(null);
-    const dialogRef=React.useRef(null);
     const [orderReady,setOrderReady]=React.useState(false);
     const [saveStatus,setSaveStatus]=React.useState('idle');
     const [paymentMessage,setPaymentMessage]=React.useState('');
     const [order,setOrder]=React.useState(null);
+    const [quantity,setQuantity]=React.useState(1);
     async function saveOrderDetails(data) {
       setSaveStatus('saving');
       const result=window.bookOrderSubmit?await window.bookOrderSubmit(data):{status:'not_configured'};
@@ -145,90 +146,125 @@ export function createEditionUI(React, store, useBook) {
       window.bookGetPrice?.().then(price=>{if(active)setCurrentPrice(price)}).catch(()=>{});
       return ()=>{active=false};
     },[]);
-    React.useEffect(()=>{
-      const dialog=dialogRef.current;
-      if(!dialog)return;
-      if(orderOpen&&!dialog.open)dialog.showModal();
-      if(!orderOpen&&dialog.open)dialog.close();
-    },[orderOpen]);
-    function closeOrder() {
-      setOrderOpen(false);
+    function resetCheckout() {
+      setCheckout(false);
       setOrderReady(false);
       setOrder(null);
       setSaveStatus('idle');
       setPaymentMessage('');
     }
-    return h('section',{id:'buy',className:'edition-purchase','aria-labelledby':'editions-buy-title'},
-      h('div',{className:'edition-intro'},h('p',{className:'eyebrow'},'Choose your edition'),h('h2',{id:'editions-buy-title',className:'display'},'The same inspiration. Your language.'),h('p',{className:'edition-lead'},'Choose where to buy the English edition, or add your Tamil edition details for checkout.')),
-      h('div',{className:'edition-grid'},editions.map(book=>h('article',{key:book.id,className:'edition-order-card'},
+    const money=paise=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(paise/100);
+    const tamilBook=editions.find(book=>book.id==='tamil');
+    const copies=Number(order?.quantity||quantity);
+    const unitPaise=currentPrice?.pricePaise??null;
+    const totalPaise=order?.totalPricePaise??(unitPaise?unitPaise*copies:null);
+    const payStates=new Set(['starting_payment','checkout_open','verifying_payment','paid','payment_cancelled','payment_failed','verification_error']);
+    const step=!checkout?'editions':!orderReady?'details':payStates.has(saveStatus)?'pay':'review';
+    const statusText={
+      saving:'Saving your delivery details…',
+      saved:order?.orderReference?`Details saved · ${order.orderReference}`:'Details saved.',
+      error:'We could not save the order. Please try again.',
+      price_not_set:'The Tamil book price has not been set yet. Add it in the store dashboard, then try again.',
+      starting_payment:'Opening secure checkout…',
+      checkout_open:'Complete the payment in the Razorpay window.',
+      verifying_payment:'Payment received. Confirming your order…',
+      paid:order?.orderReference?`Payment confirmed · ${order.orderReference}`:'Payment confirmed.',
+      payment_cancelled:'Checkout closed. Your details are saved, so you can pay when you are ready.',
+      payment_failed:'The payment did not go through. Your order is still saved.',
+      verification_error:'We could not confirm the payment yet. Keep your payment reference and contact the shop.',
+      not_configured:'The shop is not connected yet. Nothing has been saved.',
+      idle:''
+    }[saveStatus]||'';
+    function field(label,name,props={}) {
+      return h('label',null,label,h('input',{name,defaultValue:order?.[name]||props.defaultValue||'',...props,defaultValue:props.defaultValue??order?.[name]??''}));
+    }
+    function summary() {
+      return h('aside',{className:'checkout-summary'},
+        h(Cover,{book:tamilBook,small:true}),
+        h('div',null,
+          h('p',{className:'edition-language'},'தமிழ் · Tamil'),
+          h('h2',{className:'display',lang:'ta'},tamilBook.title),
+          h('p',{className:'checkout-meta'},`${tamilBook.pages} pages · ${tamilBook.publisher}`),
+          h('dl',null,
+            h('div',null,h('dt',null,'Each copy'),h('dd',null,unitPaise?money(unitPaise):'Price not set')),
+            h('div',null,h('dt',null,'Copies'),h('dd',null,String(copies))),
+            h('div',{className:'checkout-total'},h('dt',null,'To pay'),h('dd',null,totalPaise?money(totalPaise):'—')))),
+        h('p',{className:'checkout-trust'},'Delivery details stay with the shop. Razorpay handles the card, UPI, or netbanking payment.'));
+    }
+    function steps() {
+      const items=[['details','Details'],['review','Review'],['pay','Payment']];
+      return h('ol',{className:'checkout-steps','aria-label':'Checkout progress'},items.map(([id,label],index)=>h('li',{key:id,'aria-current':step===id?'step':undefined},h('span',null,String(index+1)),label)));
+    }
+    function editionCards() {
+      return h('div',{className:'edition-grid'},editions.map(book=>h('article',{key:book.id,className:'edition-order-card'},
         h(Cover,{book,small:true}),
-        h('div',null,h('p',{className:'edition-language'},book.language),h('h3',{className:'display',lang:book.lang},book.title),
-          h('dl',{className:'edition-details'},h('div',null,h('dt',null,'Publisher'),h('dd',null,book.publisher)),h('div',null,h('dt',null,'Print length'),h('dd',null,`${book.pages} pages`)),h('div',null,h('dt',null,'ISBN'),h('dd',null,book.isbn))),
-          book.id==='tamil'&&currentPrice?h('p',{className:'edition-store-price'},`Price · ${new Intl.NumberFormat('en-IN',{style:'currency',currency:currentPrice.currency||'INR'}).format(currentPrice.pricePaise/100)}`):null,
+        h('div',null,
+          h('p',{className:'edition-language'},book.language),
+          h('h3',{className:'display',lang:book.lang},book.title),
+          h('dl',{className:'edition-details'},
+            h('div',null,h('dt',null,'Publisher'),h('dd',null,book.publisher)),
+            h('div',null,h('dt',null,'Print length'),h('dd',null,`${book.pages} pages`)),
+            h('div',null,h('dt',null,'ISBN'),h('dd',null,book.isbn))),
+          book.id==='tamil'?h('p',{className:'edition-store-price'},unitPaise?money(unitPaise):'Price set at checkout'):null,
           book.id==='english'
             ? h('div',{className:'edition-buy-options','aria-label':'Buy the English edition'},
                 h('a',{className:'edition-button',href:purchaseLinks.amazon,target:'_blank',rel:'noopener noreferrer'},'Buy on Amazon',h('span',{'aria-hidden':true},' ↗')),
                 h('a',{className:'edition-button edition-button-secondary',href:purchaseLinks.inkscribe,target:'_blank',rel:'noopener noreferrer'},'Buy from Inkscribe',h('span',{'aria-hidden':true},' ↗')))
-            : h('button',{type:'button',className:'edition-button',onClick:()=>setOrderOpen(true)},'Buy the Tamil edition',h('span',{'aria-hidden':true},' →')),
-          h('button',{type:'button',className:'edition-text-button',onClick:()=>select(book.id,true)},'Preview this edition ↑')))),
-      h('dialog',{ref:dialogRef,className:'tamil-order-dialog','aria-labelledby':'tamil-order-title',onClose:closeOrder,onCancel:event=>{event.preventDefault();closeOrder();}},
-        h('div',{className:'tamil-order-dialog-inner'},
-          h('button',{type:'button',className:'tamil-order-close','aria-label':'Close order form',onClick:closeOrder},'×'),
-          !orderReady
-            ? h(React.Fragment,null,
-                h('p',{className:'eyebrow'},'Tamil edition · Order details'),
-                h('h3',{id:'tamil-order-title',className:'display'},'Where should we send your book?'),
-                h('p',{className:'tamil-order-lead'},'Add your contact and delivery details, then review them before payment.'),
-                h('form',{className:'tamil-order-form',onSubmit:reviewOrder},
-                  h('label',null,'Full name',h('input',{name:'name',autoComplete:'name',defaultValue:order?.name||'',required:true,maxLength:100})),
-                  h('div',{className:'tamil-order-fields'},
-                    h('label',null,'Email address',h('input',{name:'email',type:'email',autoComplete:'email',defaultValue:order?.email||'',required:true,maxLength:160})),
-                    h('label',null,'Phone number',h('input',{name:'phone',type:'tel',autoComplete:'tel',defaultValue:order?.phone||'',required:true,inputMode:'tel',pattern:'[+0-9() .-]{8,20}',title:'Enter a valid phone number'}))),
-                  h('fieldset',null,h('legend',null,'Delivery address'),
-                    h('label',null,'Address line',h('input',{name:'address',autoComplete:'address-line1',defaultValue:order?.address||'',required:true,maxLength:180})),
-                    h('label',null,'Apartment, landmark or area (optional)',h('input',{name:'address2',autoComplete:'address-line2',defaultValue:order?.address2||'',maxLength:180})),
-                    h('div',{className:'tamil-order-fields'},
-                      h('label',null,'City / town',h('input',{name:'city',autoComplete:'address-level2',defaultValue:order?.city||'',required:true,maxLength:100})),
-                      h('label',null,'State',h('input',{name:'state',autoComplete:'address-level1',defaultValue:order?.state||'',required:true,maxLength:100}))),
-                    h('div',{className:'tamil-order-fields'},
-                      h('label',null,'PIN code',h('input',{name:'postalCode',autoComplete:'postal-code',defaultValue:order?.postalCode||'',required:true,inputMode:'numeric',pattern:'[0-9A-Za-z -]{4,12}',maxLength:12})),
-                      h('label',null,'Country',h('input',{name:'country',autoComplete:'country-name',defaultValue:order?.country||'India',required:true,maxLength:80})))),
-                  h('div',{className:'tamil-order-fields tamil-order-last-row'},
-                    h('label',null,'Number of copies',h('input',{name:'quantity',type:'number',min:1,max:20,defaultValue:order?.quantity||1,required:true})),
-                    h('label',null,'Delivery notes (optional)',h('input',{name:'notes',defaultValue:order?.notes||'',maxLength:300,placeholder:'Anything the delivery team should know?'}))),
-                  h('p',{className:'tamil-order-price'},currentPrice?`Current price: ${new Intl.NumberFormat('en-IN',{style:'currency',currency:currentPrice.currency||'INR'}).format(currentPrice.pricePaise/100)} per copy`:'Tamil book price has not been set yet.'),
-                  h('p',{className:'tamil-order-privacy'},window.bookOrderSubmit?.isConfigured?'Submitting this form saves your details to the shop’s private order list. Payment is not taken yet.':'Supabase is not connected yet. Your details stay in this page and are not sent or saved.'),
-                  h('button',{className:'edition-button tamil-order-submit',type:'submit'},'Submit order details',h('span',{'aria-hidden':true},' →'))))
-            : h(React.Fragment,null,
-                h('p',{className:'eyebrow'},'Review · Tamil edition'),
-                h('h3',{id:'tamil-order-title',className:'display'},'Your details are ready'),
-                h('p',{className:`order-save-status ${saveStatus}`,'role':'status','aria-live':'polite'},
-                  saveStatus==='saving'?'Saving your order details…':
-                  saveStatus==='saved'?`Order details saved · Reference ${order.orderReference}`:
-                  saveStatus==='error'?'We could not save the order details. Please try again.':
-                  saveStatus==='price_not_set'?'The Tamil book price has not been set. Set it in the admin dashboard, then retry.':
-                  saveStatus==='starting_payment'?'Preparing secure checkout…':
-                  saveStatus==='checkout_open'?'Complete payment in the secure Razorpay window.':
-                  saveStatus==='verifying_payment'?'Payment received · verifying securely…':
-                  saveStatus==='paid'?`Payment confirmed · Order ${order.orderReference}`:
-                  saveStatus==='payment_cancelled'?'Checkout closed. Your order is saved and you can try payment again.':
-                  saveStatus==='payment_failed'?'Payment did not complete. Your order is still saved.':
-                  saveStatus==='verification_error'?'We could not confirm the payment yet. Keep your payment reference and contact the shop.':
-                  'Supabase is not connected yet. No order has been sent or saved.'),
-                h('div',{className:'tamil-order-review'},
-                  h('p',null,h('strong',null,order.name),h('br'),order.email,h('br'),order.phone),
-                  h('p',null,order.address,order.address2?h('br'):null,order.address2||null,h('br'),`${order.city}, ${order.state} ${order.postalCode}`,h('br'),order.country),
-                  h('p',null,`${order.quantity} ${order.quantity===1?'copy':'copies'} of வெற்றிக்கு ஒரு தனி வழி!`),
-                  order.totalPricePaise?h('p',null,`Total: ${new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(order.totalPricePaise/100)}`):null,
-                  order.notes?h('p',null,`Delivery note: ${order.notes}`):null),
-                h('div',{className:'payment-placeholder'},
-                  h('p',{className:'payment-placeholder-label'},'Secure payment'),
-                  h('p',null,saveStatus==='paid'?'Your Tamil book order is paid. We have saved your order details.':`Pay securely for ${order.quantity} ${order.quantity===1?'copy':'copies'} using Razorpay. Your order reference is ${order.orderReference}.`),
-                  paymentMessage?h('p',{className:'order-save-status payment-error','role':'alert'},paymentMessage):null,
-                  h('button',{type:'button',className:'edition-button',disabled:!['saved','payment_cancelled','payment_failed','verification_error'].includes(saveStatus),onClick:startTamilPayment},
-                    saveStatus==='paid'?'Payment complete':saveStatus==='starting_payment'||saveStatus==='verifying_payment'?'Please wait…':'Pay now with Razorpay')),
-                saveStatus==='error'||saveStatus==='price_not_set'?h('button',{type:'button',className:'edition-button',onClick:()=>saveOrderDetails(order)},saveStatus==='price_not_set'?'Check price & save order':'Retry saving details'):null,
-                h('button',{type:'button',className:'edition-text-button',onClick:()=>setOrderReady(false)},'← Edit delivery details'))))));
+            : h('button',{type:'button',className:'edition-button',onClick:()=>onBuyPage?setCheckout(true):location.assign('/buy#tamil')},onBuyPage?'Order the Tamil edition':'Buy the Tamil edition',h('span',{'aria-hidden':true},' →')),
+          h('button',{type:'button',className:'edition-text-button',onClick:()=>select(book.id,true)},'Preview this edition')))));
+    }
+    const detailsForm=h('form',{className:'tamil-order-form',onSubmit:reviewOrder},
+      h('div',{className:'checkout-block'},
+        h('h3',null,'Contact'),
+        field('Full name','name',{autoComplete:'name',required:true,maxLength:100,placeholder:'Your name'}),
+        h('div',{className:'tamil-order-fields'},
+          field('Email','email',{type:'email',autoComplete:'email',required:true,maxLength:160,placeholder:'name@email.com'}),
+          field('Phone','phone',{type:'tel',autoComplete:'tel',required:true,inputMode:'tel',pattern:'[+0-9() .-]{8,20}',title:'Enter a valid phone number',placeholder:'10-digit mobile'}))),
+      h('div',{className:'checkout-block'},
+        h('h3',null,'Delivery'),
+        field('Address','address',{autoComplete:'address-line1',required:true,maxLength:180,placeholder:'House, street, area'}),
+        field('Landmark (optional)','address2',{autoComplete:'address-line2',maxLength:180,placeholder:'Apartment, floor, or nearby place'}),
+        h('div',{className:'tamil-order-fields'},
+          field('City','city',{autoComplete:'address-level2',required:true,maxLength:100}),
+          field('State','state',{autoComplete:'address-level1',required:true,maxLength:100})),
+        h('div',{className:'tamil-order-fields'},
+          field('PIN code','postalCode',{autoComplete:'postal-code',required:true,inputMode:'numeric',pattern:'[0-9A-Za-z -]{4,12}',maxLength:12}),
+          field('Country','country',{autoComplete:'country-name',required:true,maxLength:80,defaultValue:order?.country||'India'}))),
+      h('div',{className:'checkout-block checkout-copies'},
+        h('div',null,h('h3',null,'Copies'),h('p',null,unitPaise?`${money(unitPaise)} each`:'The shop price appears here once it is set.')),
+        h('div',{className:'qty','aria-label':'Number of copies'},
+          h('button',{type:'button','aria-label':'Fewer copies',onClick:()=>setQuantity(value=>Math.max(1,value-1))},'−'),
+          h('input',{name:'quantity','aria-label':'Number of copies',type:'number',min:1,max:20,required:true,value:quantity,onChange:event=>setQuantity(Math.min(20,Math.max(1,Number(event.target.value)||1)))}),
+          h('button',{type:'button','aria-label':'More copies',onClick:()=>setQuantity(value=>Math.min(20,value+1))},'+')),
+        field('Note for delivery (optional)','notes',{maxLength:300,placeholder:'Gate code, calling time, or anything else'})),
+      h('p',{className:'tamil-order-privacy'},window.bookOrderSubmit?.isConfigured?'Next saves these details privately. You pay on the following step.':'The shop connection is not ready, so these details stay on this page.'),
+      h('div',{className:'checkout-actions'},
+        h('button',{type:'button',className:'edition-text-button',onClick:resetCheckout},'← All editions'),
+        h('button',{className:'edition-button',type:'submit'},'Continue to payment',h('span',{'aria-hidden':true},' →'))));
+    const paymentView=h('div',{className:'checkout-pay'},
+      statusText?h('p',{className:`checkout-note ${saveStatus}`,role:'status','aria-live':'polite'},statusText):null,
+      h('div',{className:'tamil-order-review'},
+        h('div',null,h('p',{className:'checkout-kicker'},'Send to'),h('p',null,h('strong',null,order?.name),h('br'),order?.email,h('br'),order?.phone)),
+        h('div',null,h('p',{className:'checkout-kicker'},'Address'),h('p',null,order?.address,order?.address2?h('br'):null,order?.address2||null,h('br'),`${order?.city}, ${order?.state} ${order?.postalCode}`,h('br'),order?.country)),
+        order?.notes?h('div',null,h('p',{className:'checkout-kicker'},'Note'),h('p',null,order.notes)):null),
+      h('div',{className:'pay-card'},
+        h('p',{className:'checkout-kicker'},'Secure payment'),
+        h('p',{className:'pay-amount'},totalPaise?money(totalPaise):'Amount pending'),
+        h('p',null,saveStatus==='paid'?'This order is paid. We have your delivery details.':`Pay for ${copies} ${copies===1?'copy':'copies'} with card, UPI, or netbanking.`),
+        paymentMessage?h('p',{className:'pay-error',role:'alert'},paymentMessage):null,
+        h('button',{type:'button',className:'edition-button',disabled:!['saved','payment_cancelled','payment_failed','verification_error'].includes(saveStatus),onClick:startTamilPayment},
+          saveStatus==='paid'?'Payment complete':saveStatus==='starting_payment'||saveStatus==='verifying_payment'?'Please wait…':'Pay with Razorpay')),
+      saveStatus==='error'?h('button',{type:'button',className:'edition-button checkout-retry',onClick:()=>saveOrderDetails(order)},'Try saving again'):null,
+      saveStatus==='price_not_set'?h('button',{type:'button',className:'edition-text-button',onClick:()=>saveOrderDetails(order)},'I’ve set the price — check again'):null,
+      h('button',{type:'button',className:'edition-text-button',onClick:()=>{setOrderReady(false);setSaveStatus('idle');setPaymentMessage('');}},'← Edit delivery details'));
+    return h('section',{id:'buy',className:`edition-purchase${onBuyPage?' buy-store':''}`,'aria-labelledby':'editions-buy-title'},
+      h('div',{className:'edition-intro'},
+        h('p',{className:'eyebrow'},checkout?'Tamil edition':'Choose your edition'),
+        h(onBuyPage?'h1':'h2',{id:'editions-buy-title',className:'display'},checkout?(step==='details'?'Where should we send it?':'Review and pay'):'The same inspiration. Your language.'),
+        h('p',{className:'edition-lead'},checkout?(step==='details'?'A few delivery details, then a secure payment.':'Check the address, then pay. You can still go back and edit.'):'The English edition is on Amazon and Inkscribe. The Tamil edition can be ordered here.')),
+      checkout?h('div',{className:'checkout'},
+        h('div',{className:'checkout-main'},steps(),step==='details'?detailsForm:paymentView),
+        summary()):editionCards());
   }
   const {LaunchBanner, LaunchGallery} = createLaunchUI(React);
   return {Hero,Selector,PreviewHeading,Purchase,LaunchBanner,LaunchGallery};

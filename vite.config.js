@@ -1,7 +1,10 @@
+import './server/load-env.js';
+
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { resolve } from 'node:path';
 import { adminConfigured, isAdmin } from './server/admin.js';
+import { devApi } from './server/dev-api.js';
 import { createPhotoId, decodeJpegDataUrl, readLaunchManifest, saveLaunchImage, writeLaunchManifest } from './server/launch-photos.js';
 
 function sendJson(res, status, body) {
@@ -110,7 +113,7 @@ function htmlPageRewrites() {
 }
 
 export default defineConfig({
-  plugins: [react(), launchPhotoApi(), htmlPageRewrites()],
+  plugins: [react(), launchPhotoApi(), devApi(), htmlPageRewrites()],
   server: {
     port: 3000,
     host: true,
