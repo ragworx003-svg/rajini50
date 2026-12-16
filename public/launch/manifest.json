@@ -1,0 +1,114 @@
+{
+  "photos": [
+    {
+      "id": "the-book",
+      "src": "/launch/the-book.jpg",
+      "alt": "A copy of 21 Powerful Management Principles held up to the hall",
+      "caption": "Revealing the book",
+      "banner": true,
+      "gallery": true,
+      "position": "center",
+      "width": 1067,
+      "height": 1600
+    },
+    {
+      "id": "stack",
+      "src": "/launch/stack.jpg",
+      "alt": "The book cover held up close",
+      "caption": "The cover, up close",
+      "banner": false,
+      "gallery": true,
+      "position": "center",
+      "width": 1067,
+      "height": 1600
+    },
+    {
+      "id": "group",
+      "src": "/launch/group.jpg",
+      "alt": "The full group on stage at the book launch",
+      "caption": "The launch group",
+      "banner": false,
+      "gallery": true,
+      "position": "center",
+      "width": 1600,
+      "height": 1067
+    },
+    {
+      "id": "stage-line",
+      "src": "/launch/stage-line.jpg",
+      "alt": "Guests standing together on stage",
+      "caption": "On stage together",
+      "banner": false,
+      "gallery": true,
+      "position": "center",
+      "width": 1600,
+      "height": 1067
+    },
+    {
+      "id": "gathered",
+      "src": "/launch/gathered.jpg",
+      "alt": "A larger group of guests gathered at the launch",
+      "caption": "Guests gathered for the launch",
+      "banner": false,
+      "gallery": true,
+      "position": "center",
+      "width": 1600,
+      "height": 1067
+    },
+    {
+      "id": "author",
+      "src": "/launch/author.jpg",
+      "alt": "SM. Palaniappan with a guest holding the book",
+      "caption": "The author with the book",
+      "banner": false,
+      "gallery": true,
+      "position": "center",
+      "width": 1600,
+      "height": 1067
+    },
+    {
+      "id": "copies",
+      "src": "/launch/copies.jpg",
+      "alt": "The author and a guest holding the Tamil edition",
+      "caption": "The Tamil edition",
+      "banner": false,
+      "gallery": true,
+      "position": "center",
+      "width": 1600,
+      "height": 1067
+    },
+    {
+      "id": "readers",
+      "src": "/launch/readers.jpg",
+      "alt": "A small group holding the book in front of the launch banner",
+      "caption": "Readers with the book",
+      "banner": false,
+      "gallery": true,
+      "position": "center",
+      "width": 1600,
+      "height": 1067
+    },
+    {
+      "id": "honoured",
+      "src": "/launch/honoured.jpg",
+      "alt": "A guest honoured with a shawl at the ceremony",
+      "caption": "A guest honoured",
+      "banner": false,
+      "gallery": true,
+      "position": "center",
+      "width": 1600,
+      "height": 1067
+    },
+    {
+      "id": "group-book",
+      "src": "/launch/group-book.jpg",
+      "alt": "A small group on stage as a gift is presented",
+      "caption": "A gift at the launch",
+      "banner": false,
+      "gallery": true,
+      "position": "center",
+      "width": 1600,
+      "height": 1067
+    }
+  ]
+}

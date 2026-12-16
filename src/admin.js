@@ -1,4 +1,5 @@
 import './admin.css';
+import { mountLaunchAdmin } from './launch-admin.js';
 
 const loginPanel = document.querySelector('#login-panel');
 const dashboard = document.querySelector('#dashboard');
@@ -41,6 +42,7 @@ function showLogin(message = '') {
 function showDashboard() {
   loginPanel.hidden = true;
   dashboard.hidden = false;
+  mountLaunchAdmin(request);
 }
 
 async function loadOrders() {

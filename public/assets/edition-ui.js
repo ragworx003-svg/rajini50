@@ -1,4 +1,6 @@
 // Readable UI for the two editions. The existing application supplies its React runtime.
+import { createLaunchUI } from './launch-ui.js';
+
 export const editions = [
   {id:'english', language:'English', lang:'en', title:'21 Powerful Management Principles', subtitle:'For Business, Leadership and Life.', publisher:'Inkscribe Publishing Pvt. Ltd.', pages:148, isbn:'978-1-971939-98-8', cover:'/books/english/cover-front.webp'},
   {id:'tamil', language:'தமிழ் · Tamil', lang:'ta', title:'வெற்றிக்கு ஒரு தனி வழி!', subtitle:'ரஜினியிடமிருந்து கற்க வேண்டிய 21 மேலாண்மை கொள்கைகள்', publisher:'மின்கவி · Min E Kavi', pages:230, isbn:'978-93-6274-038-0', cover:'/books/tamil/cover-wrap.jpg'}
@@ -13,6 +15,10 @@ export const purchaseLinks = {
 export function createEditionUI(React, store, useBook) {
   const h=React.createElement;
   function select(id, navigate=false) {
+    if (location.pathname === '/buy' || location.pathname.endsWith('/buy.html')) {
+      location.assign(`/?edition=${encodeURIComponent(id)}#inside`);
+      return;
+    }
     if(store.get().edition!==id) store.set({edition:id,ready:false,activeSpread:0});
     if(navigate) {
       const target=document.getElementById('inside');
@@ -220,11 +226,12 @@ export function createEditionUI(React, store, useBook) {
                   h('p',null,saveStatus==='paid'?'Your Tamil book order is paid. We have saved your order details.':`Pay securely for ${order.quantity} ${order.quantity===1?'copy':'copies'} using Razorpay. Your order reference is ${order.orderReference}.`),
                   paymentMessage?h('p',{className:'order-save-status payment-error','role':'alert'},paymentMessage):null,
                   h('button',{type:'button',className:'edition-button',disabled:!['saved','payment_cancelled','payment_failed','verification_error'].includes(saveStatus),onClick:startTamilPayment},
-                    saveStatus==='paid'?'Payment complete':saveStatus==='starting_payment'||saveStatus==='verifying_payment'?'Please wait…':'Pay now with Razorpay'))),
+                    saveStatus==='paid'?'Payment complete':saveStatus==='starting_payment'||saveStatus==='verifying_payment'?'Please wait…':'Pay now with Razorpay')),
                 saveStatus==='error'||saveStatus==='price_not_set'?h('button',{type:'button',className:'edition-button',onClick:()=>saveOrderDetails(order)},saveStatus==='price_not_set'?'Check price & save order':'Retry saving details'):null,
-                h('button',{type:'button',className:'edition-text-button',onClick:()=>setOrderReady(false)},'← Edit delivery details')))));
+                h('button',{type:'button',className:'edition-text-button',onClick:()=>setOrderReady(false)},'← Edit delivery details'))))));
   }
-  return {Hero,Selector,PreviewHeading,Purchase};
+  const {LaunchBanner, LaunchGallery} = createLaunchUI(React);
+  return {Hero,Selector,PreviewHeading,Purchase,LaunchBanner,LaunchGallery};
 }
 
 export const previewSections = [
