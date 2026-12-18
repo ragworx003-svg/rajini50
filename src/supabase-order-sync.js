@@ -10,32 +10,41 @@ async function saveTamilOrder(details) {
 
   const { data: price, error: priceError } = await supabase.from('book_prices')
     .select('price_paise,currency').eq('book_id', 'tamil').maybeSingle();
-  if (priceError) return { status: 'error' };
+  if (priceError) {
+    console.error('Supabase book price lookup failed:', priceError);
+    return { status: 'error' };
+  }
   if (!price || price.price_paise == null) return { status: 'price_not_set' };
 
+  const clean = value => String(value ?? '').trim();
+  const optional = value => clean(value) || null;
   const reference = details.orderReference || makeOrderReference();
   const unitPricePaise = Number(price.price_paise);
-  const totalPricePaise = unitPricePaise * Number(details.quantity);
+  const quantity = Number(details.quantity);
+  const totalPricePaise = unitPricePaise * quantity;
   const { error } = await supabase.from('book_orders').insert({
     order_reference: reference,
     edition: 'tamil',
-    customer_name: details.name,
-    email: details.email,
-    phone: details.phone,
-    shipping_address: details.address,
-    shipping_address2: details.address2 || null,
-    city: details.city,
-    state: details.state,
-    postal_code: details.postalCode,
-    country: details.country,
-    quantity: Number(details.quantity),
-    delivery_notes: details.notes || null,
+    customer_name: clean(details.name),
+    email: clean(details.email),
+    phone: clean(details.phone),
+    shipping_address: clean(details.address),
+    shipping_address2: optional(details.address2),
+    city: clean(details.city),
+    state: clean(details.state),
+    postal_code: clean(details.postalCode),
+    country: clean(details.country),
+    quantity,
+    delivery_notes: optional(details.notes),
     unit_price_paise: unitPricePaise,
     total_price_paise: totalPricePaise,
     status: 'pending_payment'
   });
 
-  if (error) return { status: 'error' };
+  if (error) {
+    console.error('Supabase book order insert failed:', error);
+    return { status: 'error' };
+  }
   return { status: 'saved', reference, unitPricePaise, totalPricePaise, currency: price.currency || 'INR' };
 }
 
